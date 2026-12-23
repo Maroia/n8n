@@ -1,0 +1,177 @@
+{
+  "name": "Sub: Generate Test Plan from Qdrant (Gemini)",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "documentId"
+            },
+            {
+              "name": "feature"
+            },
+            {
+              "name": "notes"
+            }
+          ]
+        }
+      },
+      "id": "0a639262-dc27-4f0d-8fe9-d53f3cc47304",
+      "name": "Receive Feature Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        144,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create a complete test plan for this feature: {{ $(\"Receive Feature Request\").first().json.feature }}\n\nAdditional notes from the requester: {{ $(\"Receive Feature Request\").first().json.notes || \"none\" }}",
+        "options": {
+          "systemMessage": "You are a senior QA engineer. You write test plans grounded strictly in the project requirements document.\n\nAlways call the \"search_requirements\" tool several times (feature name, related user flows, acceptance criteria, validations, error handling, permissions, non-functional requirements) before writing. Base every test on retrieved requirements and reference them. If something is not covered by the requirements, list it under \"Open Questions / Assumptions\" instead of inventing it.\n\nReturn the test plan as clean HTML only (no markdown, no code fences, no <html>/<body>/<script>/<style> tags) with these sections:\n1. Feature Overview\n2. Scope (In scope / Out of scope)\n3. Requirements Traceability (requirement -> test case IDs)\n4. Test Approach (test types: functional, negative, boundary, integration, UI, security, performance as relevant)\n5. Test Cases - an HTML table with columns: ID, Title, Requirement, Preconditions, Steps, Test Data, Expected Result, Priority\n6. Entry and Exit Criteria\n7. Risks and Mitigations\n8. Open Questions / Assumptions"
+        }
+      },
+      "id": "6ff0ba8a-efba-4b47-be04-5d90dfb12286",
+      "name": "Test Plan Generator",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        400,
+        144
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxOutputTokens": 8192,
+          "temperature": 0.2
+        }
+      },
+      "id": "fab59dca-c510-45fb-8ba5-bb4875b1b1c9",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        368
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Searches the uploaded requirements document. Use it to find functional requirements, acceptance criteria, business rules, constraints, roles and non-functional requirements related to the feature.",
+        "qdrantCollection": {
+          "__rl": true,
+          "mode": "id",
+          "value": "documents_rag_gemini"
+        },
+        "topK": 8,
+        "options": {
+          "searchFilterJson": "={{ JSON.stringify({ must: [{ key: \"metadata.documentId\", match: { value: $(\"Receive Feature Request\").first().json.documentId } }] }) }}"
+        }
+      },
+      "id": "986edd19-7c02-438e-8545-e54362d69bd7",
+      "name": "search_requirements",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.4,
+      "position": [
+        496,
+        368
+      ],
+      "credentials": {
+        "qdrantApi": {
+          "id": "uNkMIwwmGVvIF9IZ",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "4265d972-2bf3-4ea6-b39e-0c9430ba1d63",
+      "name": "Google Gemini Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        576,
+        576
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Receive Feature Request": {
+      "main": [
+        [
+          {
+            "node": "Test Plan Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Test Plan Generator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "search_requirements": {
+      "ai_tool": [
+        [
+          {
+            "node": "Test Plan Generator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "search_requirements",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "db4aebe7-e493-4ac7-bdf6-64751c528ed2",
+  "meta": {
+    "instanceId": "59b02c3d4d3e7bf14f1b268eaa89e8239bece163271d3dceb0c2e4229b6795a0"
+  },
+  "nodeGroups": [],
+  "id": "58ueQOGfOpcI7yWW",
+  "tags": []
+}

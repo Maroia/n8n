@@ -1,0 +1,245 @@
+{
+  "name": "Main: Local RAG Test Plan Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Generate a Test Plan",
+        "formDescription": "Upload your requirements document (PDF, DOCX or TXT) and name the feature you want a test plan for.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Requirements Document",
+              "fieldType": "file",
+              "fieldName": "document",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf,.docx,.txt",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Feature Name",
+              "fieldName": "feature",
+              "placeholder": "e.g. User login with 2FA",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Extra Notes (optional)",
+              "fieldType": "textarea",
+              "fieldName": "notes",
+              "placeholder": "Scope, platforms, test types to emphasise..."
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Generate Test Plan",
+          "path": "local-rag-test-plan-generator"
+        }
+      },
+      "id": "f49bab83-5d7a-48b4-8a4e-e1acdcaa5067",
+      "name": "Test Plan Upload Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "a74882c5-fe6d-48ac-9fe1-28e12d71cd25"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "documentId",
+              "type": "string",
+              "value": "={{ $execution.id }}"
+            },
+            {
+              "id": "a2",
+              "name": "fileName",
+              "type": "string",
+              "value": "={{ $binary.document?.fileName || \"document\" }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": false
+        }
+      },
+      "id": "269c7c22-5b91-45d9-9bde-ce5f157dcf2e",
+      "name": "Prepare Document",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "fr9M1PZAX6rpictr",
+          "cachedResultName": "Sub: Index Uploaded Document into Qdrant"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "72b19e53-289e-4a96-8071-d88526d579f8",
+      "name": "Index Document into Qdrant",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "58ueQOGfOpcI7yWW",
+          "cachedResultName": "Sub: Generate Test Plan from Qdrant (Ollama)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "documentId": "={{ $(\"Prepare Document\").first().json.documentId }}",
+            "feature": "={{ $(\"Test Plan Upload Form\").first().json.feature }}",
+            "notes": "={{ $(\"Test Plan Upload Form\").first().json.notes || \"\" }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "documentId",
+              "displayName": "documentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "feature",
+              "displayName": "feature",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "064a23e4-1653-4e6f-b9b4-dc8649224ce0",
+      "name": "Generate Test Plan",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "=<div style=\"font-family: sans-serif; max-width: 1100px; margin: 0 auto; text-align: left;\"><h1>Test Plan: {{ $(\"Test Plan Upload Form\").first().json.feature }}</h1>{{ $json.output }}</div>"
+      },
+      "id": "ac675f99-a7a1-44fe-bb28-60dae3f7b4a4",
+      "name": "Show Test Plan",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        896,
+        0
+      ],
+      "webhookId": "420d10ee-2961-430e-8e33-ef4ac6282e30"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Test Plan Upload Form": {
+      "main": [
+        [
+          {
+            "node": "Prepare Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Document": {
+      "main": [
+        [
+          {
+            "node": "Index Document into Qdrant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Index Document into Qdrant": {
+      "main": [
+        [
+          {
+            "node": "Generate Test Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Test Plan": {
+      "main": [
+        [
+          {
+            "node": "Show Test Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9b7f42aa-99a3-49e3-b496-eec41e44c31b",
+  "meta": {
+    "instanceId": "59b02c3d4d3e7bf14f1b268eaa89e8239bece163271d3dceb0c2e4229b6795a0"
+  },
+  "nodeGroups": [],
+  "id": "MCaTWnNw25kV9v1c",
+  "tags": []
+}
